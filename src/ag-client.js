@@ -56,6 +56,9 @@ export class Antigravity {
       return { sessions: null, online: false }
     }
   }
+  async evidence(id) {
+    return history(this.roots, id, null, this.file)?.turns.reverse() || []
+  }
   async read(id, cursor) {
     let page
     try {

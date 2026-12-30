@@ -1,3 +1,4 @@
+import { artifactRoutes, servePdfLibrary } from './asset-http.js'
 import { projects, summaries } from './antigravity.js'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -5,6 +6,8 @@ import { Problem } from './workspace.js'
 
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
+  ['/library.js', ['public/library.js', 'text/javascript']],
+  ['/library.css', ['public/library.css', 'text/css']],
   ['/app.js', ['public/app.js', 'text/javascript']],
   ['/app.css', ['public/app.css', 'text/css']],
   ['/markdown.js', ['node_modules/markdown-it/dist/browser/markdown-it.umd.min.js', 'text/javascript']]
@@ -27,6 +30,7 @@ async function body(req) {
 
 export function createGateway(workspace, { token, origin, antigravity = false, native = null }) {
   const host = new URL(origin).host
+  const artifacts = workspace.roots && artifactRoutes(workspace, native, origin)
   return createServer(async (req, res) => {
     const reply = (status, value) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -37,7 +41,7 @@ export function createGateway(workspace, { token, origin, antigravity = false, n
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"
     )
     try {
       if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== origin))
@@ -49,8 +53,16 @@ export function createGateway(workspace, { token, origin, antigravity = false, n
         res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
         return res.end(data)
       }
-      if (!token || req.headers.authorization !== 'Bearer ' + token)
-        throw new Problem(401, '请使用本机生成的连接码')
+      if (req.method === 'GET' && pathname.startsWith('/pdf/') && (await servePdfLibrary(pathname, res)))
+        return
+      const authorized = !!token && req.headers.authorization === 'Bearer ' + token
+      if (
+        artifacts &&
+        pathname.startsWith('/api/artifacts') &&
+        (await artifacts(req, res, { pathname, searchParams }, authorized, reply))
+      )
+        return
+      if (!authorized) throw new Problem(401, '请使用本机生成的连接码')
       if (req.method === 'GET' && pathname === '/api/threads')
         return reply(200, {
           threads: await workspace.list(),
@@ -88,6 +100,10 @@ export function createGateway(workspace, { token, origin, antigravity = false, n
       }
       throw new Problem(404, '没有该接口')
     } catch (e) {
+      if (res.headersSent) {
+        res.destroy()
+        return
+      }
       if (e instanceof Problem) reply(e.status, { error: e.message })
       else
         reply(502, {

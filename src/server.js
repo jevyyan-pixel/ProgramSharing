@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { realpathSync, statSync } from 'node:fs'
 import { parseArgs } from 'node:util'
@@ -19,7 +20,8 @@ const { values, positionals } = parseArgs({
 const port = Number(values.port)
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('端口应为 1024–65535')
 const roots = [...new Set((positionals.length ? positionals : ['.']).map((p) => realpathSync(p)))]
-if (roots.some((p) => !statSync(p).isDirectory() || p === '/')) throw Error('请指定具体项目目录')
+if (roots.some((p) => !statSync(p).isDirectory() || p === '/' || p === homedir()))
+  throw Error('请指定具体项目目录')
 const token = randomBytes(24).toString('base64url')
 const origin = process.env.HUB_ORIGIN || 'http://127.0.0.1:' + port
 if (process.env.HUB_ORIGIN && (new URL(origin).origin !== origin || !origin.startsWith('https://')))

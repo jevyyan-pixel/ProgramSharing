@@ -72,6 +72,16 @@ export class Workspace {
   async authorize(id) {
     if (!uuid.test(id) || !(await this.list(id)).length) throw new Problem(404, '会话不可用')
   }
+  // Only called for entries just returned by the current-account project list.
+  async evidence(threadId) {
+    const { data } = await this.client.call('thread/turns/list', {
+      threadId,
+      limit: 30,
+      itemsView: 'full',
+      sortDirection: 'desc'
+    })
+    return data
+  }
   async read(threadId, cursor) {
     await this.authorize(threadId)
     const page = await this.client.call('thread/turns/list', {

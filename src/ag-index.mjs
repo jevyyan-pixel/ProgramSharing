@@ -48,6 +48,7 @@ function entry(row, roots) {
       title: row.title || '未命名会话',
       project: basename(paths[0]),
       root: roots.indexOf(paths[0]),
+      roots: paths.map((dir) => roots.indexOf(dir)),
       projectId: row.project_id,
       paths,
       updated: Math.floor(Date.parse(row.last_modified_time.replace(' ', 'T')) / 1000) || 0,
