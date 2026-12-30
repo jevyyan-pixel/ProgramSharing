@@ -13,7 +13,7 @@ const types = {
   image: 'png jpg jpeg webp gif avif bmp svg ico',
   video: 'mp4 m4v mov webm',
   audio: 'mp3 wav m4a ogg aac flac',
-  text: 'txt csv tsv json xml yaml yml toml css js mjs cjs jsx ts tsx py go rs swift java sh sql vue svelte c cpp h rb',
+  text: 'txt csv tsv json xml yaml yml toml css js mjs cjs jsx ts tsx py go rs swift java sh command sql vue svelte c cpp h rb',
   download: 'xlsx pptx zip'
 }
 const formats = new Map(
@@ -105,8 +105,15 @@ export function references(turns) {
   const results = []
   for (const turn of turns) {
     const add = (path, reason) => {
-      if (path && path.length < 2048 && results.length < 4000)
-        results.push({ path, reason, turn: turn.id })
+      if (typeof path !== 'string' || !path || path.length >= 2048 || results.length >= 4000) return
+      if (reason === 'referenced') {
+        if (/^<?(?:https?:|data:|\/\/)/i.test(path)) return
+        const ext = extname(path.replace(/(?:>|[?#].*|:\d+(?::\d+)?)$/, ''))
+          .slice(1)
+          .toLowerCase()
+        if (!formats.has(ext)) return
+      }
+      results.push({ path, reason, turn: turn.id })
     }
     for (const item of turn.items || []) {
       if (item.type !== 'fileChange' || item.status !== 'completed') continue
@@ -124,10 +131,11 @@ export function references(turns) {
       // Remove code blocks and remote links before looking for inline filenames.
       const plain = text
         .replace(/```[\s\S]*?```/g, ' ')
-        .replace(/\]\((<[^>\n]+>|[^)\n]+)\)/g, (_, ref) => {
+        .replace(/!?\[[^\]\n]*\]\((<[^>\n]+>|(?:[^()\n]|\([^()\n]*\))+)\)/g, (_, ref) => {
           add(ref, 'referenced')
-          return '] '
+          return ' '
         })
+        .replace(/https?:\/\/[^\s\x60<>]+/gi, ' ')
         .replace(/`([^`\n]+)`/g, (_, ref) => {
           add(ref, 'referenced')
           return ' '
@@ -153,7 +161,10 @@ export function associate(roots, files, threads) {
     for (const { path, reason, turn } of thread.refs) {
       const options = []
       for (const root of thread.roots) {
-        const rel = resolveLocal(roots[root], path)
+        const rel =
+          reason === 'referenced'
+            ? resolveLocal(roots[root], path)
+            : nameKey(relative(roots[root], resolve(roots[root], path)))
         if (!rel) continue
         const key = root + '/' + rel
         const match = paths.get(key)
@@ -205,10 +216,15 @@ export class Artifacts {
       files.push(...page.files)
       partial ||= page.partial
     }
-    const [codex, ag] = await Promise.all([this.workspace.list(), this.native?.list()])
-    const threads = [...codex, ...(ag?.sessions || []).map((t) => ({ ...t, id: 'ag:' + t.id }))].sort(
-      (a, b) => b.updated - a.updated
-    )
+    const [codex, ag] = await Promise.all([
+      this.workspace.list().catch(() => null),
+      this.native?.list().catch(() => null)
+    ])
+    if (!codex || (this.native && !ag?.sessions)) partial = true
+    const threads = [
+      ...(codex || []),
+      ...(ag?.sessions || []).map((t) => ({ ...t, id: 'ag:' + t.id }))
+    ].sort((a, b) => b.updated - a.updated)
     let count = 0
     for (const t of threads) {
       const native = t.id.startsWith('ag:'),
@@ -243,6 +259,7 @@ export class Artifacts {
       partial,
       files: files.map(({ version, ...f }) => ({ ...f, version: keyFor(version) }))
     }
+    this.#last.revision = keyFor(this.#last)
     return this.#last
   }
   get(id) {
@@ -252,7 +269,9 @@ export class Artifacts {
   }
   linked(file, ref) {
     const root = this.roots[file.root]
-    const path = resolveLocal(root, ref, dirname(file.path))
+    const path =
+      resolveLocal(root, ref, dirname(file.path)) ||
+      (/^\/(?!\/)/.test(ref) && resolveLocal(root, '.' + ref))
     return path && this.#links.get(file.root + '/' + path)
   }
   async open(file) {

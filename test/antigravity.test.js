@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { history, listNative, target, decodeChunk } from '../src/ag-index.mjs'
 import { dispatcher, bridgeServer } from '../src/ag-bridge.mjs'
 import { Antigravity, request } from '../src/ag-client.js'
+import { Artifacts } from '../src/artifacts.js'
+import { pathToFileURL } from 'node:url'
 import { createGateway } from '../src/http.js'
 
 const id = crypto.randomUUID()
@@ -238,4 +240,31 @@ test('authenticated HTTP → private socket → agentapi, never routes through C
     { state: 'accepted' }
   ])
   assert.deepEqual(calls.at(-1), ['send-message', '--as-user', id, message.text])
+})
+
+test('the read-only Antigravity index links a local file to the exact reply step without a Sidecar', async (t) => {
+  const { db, file, dir } = setup(t)
+  const roots = [realpathSync(dir)]
+  db.prepare('UPDATE conversation_summaries SET workspace_uris=?').run(
+    JSON.stringify([pathToFileURL(roots[0]).href])
+  )
+  const text = '[交付文档](交付.md)\n'
+  db.prepare(
+    'UPDATE conversations_fts SET agent_body=?,agent_step_byte_offsets=? WHERE chunk_index=10'
+  ).run(
+    text + '下一步\n',
+    Buffer.from(
+      JSON.stringify([
+        [41, 0],
+        [43, Buffer.byteLength(text)]
+      ])
+    )
+  )
+  writeFileSync(join(dir, '交付.md'), '# 交付')
+  const native = new Antigravity(roots, { file, bridge: async () => null })
+  const catalog = new Artifacts({ roots, list: async () => [] }, native)
+  const { files } = await catalog.list()
+  assert.deepEqual(files[0].links, [{ id: 'ag:' + id, title: '示例', turn: '41', reason: 'referenced' }])
+  db.exec('UPDATE conversations_fts SET archived=1')
+  assert.deepEqual((await catalog.list(true)).files[0].links, [])
 })

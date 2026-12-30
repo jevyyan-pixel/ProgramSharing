@@ -70,8 +70,9 @@ function setupLibrary({ api, threads, returnToChat }) {
     loading = true
     $('rescan').disabled = true
     try {
-      const data = await api('/api/artifacts' + (force ? '?refresh=1' : ''))
-      if (!error && !force && JSON.stringify(data) === JSON.stringify(catalog)) return
+      const suffix = force ? '?refresh=1' : catalog && !error ? '?since=' + catalog.revision : ''
+      const data = await api('/api/artifacts' + suffix)
+      if (data.unchanged) return
       error = ''
       catalog = data
       $('allCount').textContent = data.files.filter((f) => f.featured).length
@@ -117,6 +118,7 @@ function setupLibrary({ api, threads, returnToChat }) {
     }
     for (const b of $('kinds').children) b.setAttribute('aria-pressed', b.textContent === kind)
     project.disabled = mode === 'related'
+    project.hidden = mode === 'related' && (current?.roots?.length || 0) > 1
     if (!catalog) {
       $('fileStatus').textContent = error || '正在识别文件与会话…'
       return
@@ -270,7 +272,8 @@ function setupLibrary({ api, threads, returnToChat }) {
       }
       const turn = file.links.find((l) => l.id === t.id)?.turn
       close()
-      returnToChat(t, file, turn, edit)
+      const path = t.roots?.length > 1 ? catalog.projects[file.root] + '/' + file.path : file.path
+      returnToChat(t, path, turn, edit)
     }
     $('goChat').onclick = () => go(false)
     $('askEdit').onclick = () => go(true)

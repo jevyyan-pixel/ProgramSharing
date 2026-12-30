@@ -361,11 +361,11 @@ const library =
     : setupLibrary({
         api,
         threads: () => threads,
-        async returnToChat(thread, file, turn, edit) {
+        async returnToChat(thread, path, turn, edit) {
           select(thread, false)
           if (edit) {
             const old = $('message').value
-            $('message').value = (old ? old + '\n' : '') + '请修改「' + file.path + '」：'
+            $('message').value = (old ? old + '\n' : '') + '请修改「' + path + '」：'
             drafts.set(thread.id, $('message').value)
           }
           try {

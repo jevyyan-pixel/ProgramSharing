@@ -11,7 +11,7 @@
     "test": "node --test test/*.test.js",
     "doctor": "node src/doctor.js",
     "format": "prettier --write src public test",
-    "check": "prettier --check src public test && node --check public/app.js && node --check src/server.js && npm test",
+    "check": "prettier --check src public test && node --check public/app.js && node --check public/library.js && node --check src/server.js && npm test",
     "ag:install": "node src/ag-install.js",
     "ag:start": "node src/server.js --antigravity",
     "ag:only": "node src/server.js --antigravity-only"
@@ -24,6 +24,7 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "jszip": "^3.10.2",
     "prettier": "3.10.3"
   }
 }

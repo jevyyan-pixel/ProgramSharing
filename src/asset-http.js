@@ -82,7 +82,8 @@ export function artifactRoutes(workspace, native, origin) {
   return async (req, res, url, authorized, reply) => {
     const { pathname: path, searchParams } = url
     if (path === '/api/artifacts' && req.method === 'GET' && authorized) {
-      reply(200, await catalog.list(searchParams.has('refresh')))
+      const result = await catalog.list(searchParams.has('refresh'))
+      reply(200, searchParams.get('since') === result.revision ? { unchanged: true } : result)
       return true
     }
     const match = /^\/api\/artifacts\/([a-f0-9]{32})\/(preview|access|file)$/.exec(path)
