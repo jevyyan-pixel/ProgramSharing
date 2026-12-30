@@ -1,3 +1,4 @@
+import {projects} from './antigravity.js'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {Problem} from './workspace.js'
@@ -24,7 +25,7 @@ async function body(req) {
   throw new Problem(400,'格式错误')
 }
 
-export function createGateway(workspace, {token, origin}) {
+export function createGateway(workspace, {token, origin, antigravity = false}) {
   const host = new URL(origin).host
   return createServer(async (req,res) => {
     const reply = (status, value) => {
@@ -47,7 +48,7 @@ export function createGateway(workspace, {token, origin}) {
       }
       if (!token || req.headers.authorization !== 'Bearer '+token) throw new Problem(401,'请使用本机生成的连接码')
       if (req.method === 'GET' && pathname === '/api/threads')
-        return reply(200,{threads:await workspace.list(), resume:workspace.resume})
+        return reply(200,{threads:await workspace.list(), antigravity:antigravity ? await projects() : null})
       const match = pathname.match(/^\/api\/threads\/([a-f0-9-]{36})(?:\/(queue|start|withdraw))?$/)
       if (match) {
         const [,id,action] = match

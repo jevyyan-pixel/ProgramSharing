@@ -1,3 +1,4 @@
+import { projects } from './antigravity.js'
 import { Codex, binary } from './rpc.js'
 import { execFileSync } from 'node:child_process'
 
@@ -17,3 +18,5 @@ try {
   console.error('请检查 Codex 版本、CODEX_BIN 路径及登录状态。')
   process.exitCode = 1
 } finally { client.close() }
+
+console.log('Antigravity 项目配置', (await projects()).length, '· 只读发现')

@@ -6,7 +6,7 @@ import {Workspace} from './workspace.js'
 import {createGateway} from './http.js'
 
 const {values,positionals} = parseArgs({allowPositionals:true,options:{
-  'allow-resume':{type:'boolean'}, port:{type:'string',default:'4317'}
+  'antigravity-projects':{type:'boolean'}, 'allow-resume':{type:'boolean'}, port:{type:'string',default:'4317'}
 }})
 const port = Number(values.port)
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('端口应为 1024–65535')
@@ -18,7 +18,7 @@ if (process.env.HUB_ORIGIN && (new URL(origin).origin !== origin || !origin.star
   throw Error('HUB_ORIGIN 需要 HTTPS 源地址，不含路径')
 const client = new Codex()
 const workspace = new Workspace(client,roots,{resume:!!values['allow-resume']})
-const http = createGateway(workspace,{token,origin})
+const http = createGateway(workspace,{token,origin,antigravity:values['antigravity-projects']})
 function shutdown(code) {
   http.close()
   workspace.close()
