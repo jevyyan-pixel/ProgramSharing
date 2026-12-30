@@ -1,18 +1,20 @@
 # ProgramSharing · 进度共享
 
-在手机宽度的网页上查看 Mac 上的 Codex 原生会话，向同一会话追加工作要求。当前为 **v0.1.0 原型**，默认只监听本机。
+在手机宽度的网页上统一查看 Mac 上的 Codex 与 Antigravity 项目，向原生会话发送文字并接收回复。当前为 **v0.2.0**，默认只监听本机。
 
-[产品路线图](docs/plan.md) · [真实回环验收记录](docs/verification.md) · [Mac mini 迁移与私网](docs/mac-mini.md) · [变更记录](CHANGELOG.md)
+[Antigravity 安装与授权](docs/antigravity.md) · [产品路线图](docs/plan.md) · [真实回环验收记录](docs/verification.md) · [Mac mini 迁移与私网](docs/mac-mini.md) · [变更记录](CHANGELOG.md)
 
 ## 在 Mac 上启动
 
-准备 Node.js 24，安装并登录带有 Codex 的桌面应用。需要支持原生队列和分页历史的 Codex CLI。验证过的版本见验收记录。
+准备 Node.js 24。双击启动支持 Codex 与 Antigravity 同屏，需要登录支持原生队列和分页历史的 Codex。只使用 Antigravity 时运行 npm run ag:only。
+
+首次使用 Antigravity 发送功能，在仓库目录执行 `npm run ag:install -- .`，并在 Antigravity → Automations 中启用 ProgramSharing。已在这台机器安装且路径未变化时可直接启动。详见 [连接指南](docs/antigravity.md)。
 
 1. 双击仓库中的「启动进度共享.command」。首次使用会通过锁文件安装运行依赖。
 2. 打开 [本机工作台](http://127.0.0.1:4317)，输入终端显示的随机连接码。每次启动都会更换连接码。
-3. 选择会话，发送文字。网页会显示队列和新的原生回复。停止服务用 Control+C。
+3. 选择会话，发送文字。Codex 显示待执行队列，Antigravity 在空闲时直接接收。两者均从原会话刷新回复。停止服务用 Control+C。
 
-默认只授权此仓库目录。若要同时管理多个项目，在仓库根目录执行以下命令，替换为 Mac 上的真实项目目录。
+默认只授权此仓库目录。若要同时管理多个 Codex 项目，在仓库根目录执行以下命令，替换为 Mac 上的真实项目目录。
 
 ```sh
 npm ci --ignore-scripts
@@ -26,12 +28,14 @@ npm start -- "$HOME/Projects/app-a" "$HOME/Projects/app-b"
 | --- | --- |
 | --port 4318 | 更换本地端口 |
 | --allow-resume | 加入实验性的只读恢复按钮。只在单条本次提交仍排队、前一轮已完成时可用。桌面写入锁优先 |
+| --antigravity | 同时加载 Antigravity 本机项目会话，发送需已启用的 Sidecar |
+| --antigravity-only | 仅加载 Antigravity，不启动 Codex |
 | --antigravity-projects | 展示本地 Antigravity 全部项目配置名称，另按授权目录读取可识别的会话摘要。没有发送入口 |
 
 ## 使用边界
 
 - 已打开并正常完成上一轮的 Codex 会话可自动执行队列。运行中追加的消息等待当前轮结束。中断、审批、未加载等状态下，消息可能持续等待。请核对队列，勿重复发送。
-- 仅支持文本。打开会话约每 2.3 秒刷新一次，项目列表约 10 秒刷新一次。显示公开消息和工具操作次数，不显示内部推理、命令原文或原始工具输出。断网后恢复轮询。服务重启需重新连接。
+- 仅支持文本。打开会话约每 2.3 秒刷新一次，项目列表约 10 秒刷新一次。显示索引可读文本及 Codex 工具操作次数，不显示内部推理、命令原文或原始工具输出。断网后恢复轮询。服务重启需重新连接。
 - “本轮完成”表示最近一轮已结束。跨进程无法确定实时状态时标为“状态待核实”。原生审批仍在 Mac 处理。只读恢复使用 Codex 的只读文件沙箱，不能用于无人值守修改项目。
 - 手机跨设备访问需要自行配置的私网 HTTPS 入口，见迁移文档。当前没有内置公网服务、设备级撤销、文件预览、系统通知或开机常驻。
 - 持有连接码并能访问服务的人可以向授权目录中的会话发消息。**原生 Agent 继续使用其自身权限**，项目目录筛选并非对其工具权限的限制。仅在个人可信设备上使用，禁止分享连接码或将该服务暴露至公网。
@@ -44,6 +48,6 @@ npm run check
 npm run doctor
 ```
 
-check 包含格式、语法和离线回归测试。doctor 连接实际 Codex，检查读取能力，不发送消息。入口在 src/server.js，原生适配层在 src/rpc.js、src/workspace.js、src/antigravity.js，HTTP 边界在 src/http.js，手机界面在 public/。
+check 包含格式、语法和离线回归测试。doctor 连接实际 Codex，检查读取能力，不发送消息。入口在 src/server.js，原生适配层在 src/rpc.js、src/workspace.js、src/antigravity.js 和 src/ag-*，HTTP 边界在 src/http.js，手机界面在 public/。
 
 只提交代码、文档、依赖锁和合成样本。不要提交真实会话、终端连接码、环境配置、个人数据库或用户文件。临时材料放入被忽略的 .local/。

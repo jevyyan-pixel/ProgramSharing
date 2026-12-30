@@ -12,8 +12,10 @@ git pull --ff-only
 npm ci --ignore-scripts
 npm run check
 npm run doctor
-npm start
+npm run ag:start
 ```
+
+若在新 Mac 上使用 Antigravity，请在新机登录桌面应用，选择 This computer，确认能打开目标项目会话。在仓库根目录运行 `npm run ag:install -- .`，然后从 Automations 启用 ProgramSharing。要纳入其他项目，请参照 [多项目配置](antigravity.md) 同时指定组件与服务的授权目录。新机应重新生成本地配置，不要直接复制旧机的 Sidecar 或 SQLite 文件。
 
 若要复现首版，用 git switch --detach v0.1.0。继续开发先切回 main 或创建开发分支。换机前提交并推送代码，换机后先检查 git status 与远端版本。不要复制账号令牌、连接码或在线数据库。
 
@@ -26,7 +28,7 @@ npm start
 3. 将下例中的地址替换为实际地址，不带末尾斜杠。反向代理需要保留原始 Host、Origin 与 Authorization。
 
 ```sh
-HUB_ORIGIN=https://mac-name.example.ts.net npm start -- "$HOME/Projects/app-a"
+HUB_ORIGIN=https://mac-name.example.ts.net npm run ag:start -- "$HOME/Projects/app-a"
 ```
 
 4. 在手机浏览器打开该 HTTPS 地址，输入新生成的连接码。若出现来源不匹配，请检查代理请求头与 HUB_ORIGIN，不要关闭来源验证。
