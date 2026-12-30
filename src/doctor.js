@@ -1,3 +1,4 @@
+import { Antigravity } from './ag-client.js'
 import { projects } from './antigravity.js'
 import { Codex, binary } from './rpc.js'
 import { execFileSync } from 'node:child_process'
@@ -21,4 +22,12 @@ try {
   client.close()
 }
 
-console.log('Antigravity 项目配置', (await projects()).length, '· 只读发现')
+const ag = await new Antigravity([process.cwd()]).list()
+console.log(
+  'Antigravity 项目配置',
+  (await projects()).length,
+  '· 当前目录会话',
+  ag.sessions?.length ?? '索引不可用',
+  '· Sidecar',
+  ag.online ? '已连接' : '离线'
+)

@@ -20,6 +20,9 @@ let token = sessionStorage.getItem('access')
 const pendingSends = new Map()
 let threads = [],
   projects = null,
+  native = null,
+  revision,
+  ready = false,
   selected,
   next,
   polling = false,
@@ -31,9 +34,12 @@ let latest = '',
   loading = false
 const drafts = new Map(),
   historyTurns = new Map()
-const detail = (id) => '/api/threads/' + id
+const isAG = (id) => id?.startsWith('ag:')
+const label = (id) => (isAG(id) ? 'Antigravity' : 'Codex')
+const detail = (id) => (isAG(id) ? '/api/antigravity/' + id.slice(3) : '/api/threads/' + id)
+const waiting = new Map()
 function controls() {
-  $('send').disabled = submitting || !connected || !$('message').value.trim()
+  $('send').disabled = submitting || !connected || !ready || !$('message').value.trim()
   $('message').disabled = submitting
   $('queue')
     .querySelectorAll('button')
@@ -65,7 +71,7 @@ async function api(path, data) {
     $('login').hidden = false
     $('warning').textContent = json.error
   }
-  if (!res.ok) throw Error(json.error)
+  if (!res.ok) throw Object.assign(Error(json.error), { status: res.status })
   return json
 }
 function showList() {
@@ -75,7 +81,7 @@ function showList() {
   nav.replaceChildren()
   const groups = new Map()
   for (const t of threads) {
-    if (!matches(t.project + ' ' + t.title + ' ' + t.id + ' Codex')) continue
+    if (!matches(t.project + ' ' + t.title + ' ' + t.id + ' ' + label(t.id))) continue
     if (!groups.has(t.root)) groups.set(t.root, [])
     groups.get(t.root).push(t)
   }
@@ -86,12 +92,23 @@ function showList() {
     for (const t of rows) {
       const b = el('button', 'thread')
       b.setAttribute('aria-current', String(t.id === selected))
-      const row = el('div', 'row', 'Codex · ' + t.id.slice(-6))
+      const row = el('div', 'row', label(t.id) + ' · ' + t.id.slice(-6))
+      if (t.state) row.append(el('span', '', t.state))
       row.append(el('time', '', time(t.updated)))
       b.append(el('div', 'truncate', t.title), row)
       b.onclick = () => select(t)
       nav.append(b)
     }
+  }
+  if (native && !query) {
+    const status = !native.sessions
+      ? '索引不可用'
+      : !native.online
+        ? '只读 · 请在 Automations 启用连接'
+        : native.sessions.length
+          ? '本机已连接'
+          : '授权目录中暂无会话'
+    nav.append(el('div', 'empty', 'Antigravity · ' + status))
   }
   const names = (projects?.names || []).filter((name) => matches(name + ' Antigravity'))
   if (names.length) {
@@ -121,6 +138,9 @@ function select(t, load = true) {
   if (selected) drafts.set(selected, $('message').value)
   generation++
   selected = t?.id
+  revision = undefined
+  ready = false
+  $('message').placeholder = '给 ' + label(selected) + ' 追加要求…'
   next = null
   latest = queueSnapshot = ''
   historyTurns.clear()
@@ -131,7 +151,7 @@ function select(t, load = true) {
   $('composer').hidden = true
   $('app').classList.toggle('open', !!t)
   $('title').textContent = t?.title || '选择会话'
-  $('info').textContent = t ? t.project + ' · Codex · ' + t.id.slice(-6) : ''
+  $('info').textContent = t ? t.project + ' · ' + label(selected) + ' · ' + t.id.slice(-6) : ''
   $('message').value = drafts.get(selected) || ''
   showList()
   if (t && load) refresh().catch(() => online(false))
@@ -149,7 +169,7 @@ function draw(turns, prepend = false) {
       const article = el('article', msg.role)
       const meta = el('div', 'meta')
       meta.append(
-        el(msg.role === 'agent' ? 'b' : 'span', '', msg.role === 'agent' ? 'Codex' : '我'),
+        el(msg.role === 'agent' ? 'b' : 'span', '', msg.role === 'agent' ? label(selected) : '我'),
         el('time', '', time(turn.time))
       )
       const content = el('div')
@@ -195,7 +215,7 @@ async function refresh() {
   const snapshot = JSON.stringify(data.turns)
   if (snapshot !== latest) {
     const known = data.turns.some((t) => historyTurns.has(t.id))
-    if (!latest || !known) {
+    if (!latest || !known || (isAG(selected) && data.revision < revision)) {
       historyTurns.clear()
       next = data.next
     }
@@ -208,6 +228,18 @@ async function refresh() {
     drawQueue(data)
     queueSnapshot = qs
   }
+  if (isAG(selected)) {
+    revision = data.revision
+    if (waiting.get(selected) !== revision) waiting.delete(selected)
+    const pending = waiting.has(selected)
+    ready = data.canSend && !pending
+    $('state').textContent = pending ? '等待同步' : data.state
+    $('hint').textContent = pending ? 'Antigravity 已接收，正在等待原会话更新。' : data.hint
+    $('composer').hidden = !ready
+    online(true)
+    return
+  }
+  ready = true
   $('state').textContent = data.working
     ? '正在处理'
     : data.queue.length
@@ -242,16 +274,18 @@ async function submit(action, data) {
   controls()
   $('note').textContent = '提交中…'
   try {
-    await api(detail(target) + '/' + action, data)
-    if (action === 'queue') {
+    const ack = await api(detail(target) + '/' + action, data)
+    if (ack.state === 'accepted') waiting.set(target, data.revision)
+    if (action === 'queue' || action === 'send') {
       drafts.delete(target)
       pendingSends.delete(target)
     }
     if (target !== selected) return
-    if (action === 'queue') $('message').value = ''
+    if (action === 'queue' || action === 'send') $('message').value = ''
     $('note').textContent = ''
     await refresh()
   } catch (error) {
+    if (action === 'send' && error.status === 409) pendingSends.delete(target)
     if (target === selected)
       $('note').textContent = error.name === 'Error' ? error.message : '结果待核对，请勿重复发送'
   } finally {
@@ -265,7 +299,9 @@ async function sync(force = false) {
   try {
     if (force || !connected || Date.now() - lastList > 10000) {
       const data = await api('/api/threads')
-      threads = data.threads
+      native = data.native
+      const agRows = (native?.sessions || []).map((t) => ({ ...t, id: 'ag:' + t.id }))
+      threads = [...data.threads, ...agRows].sort((a, b) => b.updated - a.updated)
       projects = data.antigravity
       lastList = Date.now()
       if (selected && !threads.some((t) => t.id === selected)) select()
@@ -293,11 +329,13 @@ $('pair').onsubmit = async (event) => {
 }
 $('composer').onsubmit = (event) => {
   event.preventDefault()
+  if (!ready || !connected || !selected || submitting) return
   const text = $('message').value.trim()
+  if (!text) return
   const previous = pendingSends.get(selected)
-  const payload = previous?.text === text ? previous : { key: crypto.randomUUID(), text }
+  const payload = previous?.text === text ? previous : { key: crypto.randomUUID(), text, revision }
   pendingSends.set(selected, payload)
-  submit('queue', payload)
+  submit(isAG(selected) ? 'send' : 'queue', payload)
 }
 $('message').oninput = controls
 $('filter').oninput = showList

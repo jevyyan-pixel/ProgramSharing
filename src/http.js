@@ -25,7 +25,7 @@ async function body(req) {
   throw new Problem(400, '格式错误')
 }
 
-export function createGateway(workspace, { token, origin, antigravity = false }) {
+export function createGateway(workspace, { token, origin, antigravity = false, native = null }) {
   const host = new URL(origin).host
   return createServer(async (req, res) => {
     const reply = (status, value) => {
@@ -54,10 +54,21 @@ export function createGateway(workspace, { token, origin, antigravity = false })
       if (req.method === 'GET' && pathname === '/api/threads')
         return reply(200, {
           threads: await workspace.list(),
+          native: native ? await native.list() : null,
           antigravity: antigravity
             ? { names: await projects(), sessions: await summaries(workspace.roots) }
             : null
         })
+      const ag = pathname.match(/^\/api\/antigravity\/([a-f0-9-]{36})(\/send)?$/)
+      if (native && ag) {
+        const [, id, send] = ag
+        if (req.method === 'GET' && !send)
+          return reply(200, await native.read(id, searchParams.get('cursor')))
+        if (req.method === 'POST' && send) {
+          if (req.headers.origin !== origin) throw new Problem(403, '请求来源不匹配')
+          return reply(202, await native.send(id, await body(req)))
+        }
+      }
       const match = pathname.match(/^\/api\/threads\/([a-f0-9-]{36})(?:\/(queue|start|withdraw))?$/)
       if (match) {
         const [, id, action] = match
@@ -83,7 +94,7 @@ export function createGateway(workspace, { token, origin, antigravity = false })
           error:
             req.method === 'POST'
               ? '结果待核实，请检查队列和原会话，勿重复发送'
-              : 'Codex 暂不可用，请检查本机连接'
+              : '数据暂不可用，请检查本机连接'
         })
     }
   })

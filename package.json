@@ -1,6 +1,6 @@
 {
   "name": "program-sharing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,10 @@
     "test": "node --test test/*.test.js",
     "doctor": "node src/doctor.js",
     "format": "prettier --write src public test",
-    "check": "prettier --check src public test && node --check public/app.js && node --check src/server.js && npm test"
+    "check": "prettier --check src public test && node --check public/app.js && node --check src/server.js && npm test",
+    "ag:install": "node src/ag-install.js",
+    "ag:start": "node src/server.js --antigravity",
+    "ag:only": "node src/server.js --antigravity-only"
   },
   "dependencies": {
     "markdown-it": "^15.3.0"
