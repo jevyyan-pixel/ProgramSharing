@@ -3,7 +3,8 @@ import { createInterface } from 'node:readline'
 import { existsSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 
-const bundled = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
+const bundled =
+  '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
 export const binary = process.env.CODEX_BIN || (existsSync(bundled) ? bundled : 'codex')
 
 export class Codex extends EventEmitter {
@@ -12,7 +13,10 @@ export class Codex extends EventEmitter {
   async connect() {
     const env = { ...process.env }
     delete env.CODEX_THREAD_ID
-    const proc = spawn(binary, ['app-server', '--listen', 'stdio://'], { env, stdio: ['pipe', 'pipe', 'ignore'] })
+    const proc = spawn(binary, ['app-server', '--listen', 'stdio://'], {
+      env,
+      stdio: ['pipe', 'pipe', 'ignore']
+    })
     this.proc = proc
     const close = () => {
       if (this.proc !== proc) return
@@ -24,13 +28,20 @@ export class Codex extends EventEmitter {
     proc.once('error', close)
     proc.once('exit', close)
     proc.stdin.on('error', close)
-    createInterface({ input: proc.stdout }).on('line', line => {
+    createInterface({ input: proc.stdout }).on('line', (line) => {
       let msg
-      try { msg = JSON.parse(line) } catch { return }
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        return
+      }
       if (msg.method) {
         if (msg.id != null) {
           // This client never acts as an approval authority.
-          proc.stdin.write(JSON.stringify({id:msg.id, error:{code:-32601, message:'Unsupported request'}})+'\n')
+          proc.stdin.write(
+            JSON.stringify({ id: msg.id, error: { code: -32601, message: 'Unsupported request' } }) +
+              '\n'
+          )
         } else this.emit('event', msg)
         return
       }
@@ -56,11 +67,19 @@ export class Codex extends EventEmitter {
         reject(new Error(method + ' 超时'))
       }, 20000)
       this.#pending.set(id, {
-        resolve: v => { clearTimeout(timer); resolve(v) },
-        reject: e => { clearTimeout(timer); reject(e) }
+        resolve: (v) => {
+          clearTimeout(timer)
+          resolve(v)
+        },
+        reject: (e) => {
+          clearTimeout(timer)
+          reject(e)
+        }
       })
-      this.proc.stdin.write(JSON.stringify({method, id, params})+'\n')
+      this.proc.stdin.write(JSON.stringify({ method, id, params }) + '\n')
     })
   }
-  close() { this.proc?.stdin.end() }
+  close() {
+    this.proc?.stdin.end()
+  }
 }

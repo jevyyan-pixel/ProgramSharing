@@ -1,69 +1,90 @@
-import {projects} from './antigravity.js'
-import {createServer} from 'node:http'
-import {readFile} from 'node:fs/promises'
-import {Problem} from './workspace.js'
+import { projects, summaries } from './antigravity.js'
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { Problem } from './workspace.js'
 
 const assets = new Map([
-  ['/', ['public/index.html','text/html']],
-  ['/app.js',['public/app.js','text/javascript']],
-  ['/app.css',['public/app.css','text/css']],
-  ['/markdown.js',['node_modules/markdown-it/dist/browser/markdown-it.umd.min.js','text/javascript']]
+  ['/', ['public/index.html', 'text/html']],
+  ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/app.css', ['public/app.css', 'text/css']],
+  ['/markdown.js', ['node_modules/markdown-it/dist/browser/markdown-it.umd.min.js', 'text/javascript']]
 ])
 async function body(req) {
-  if (req.headers['content-type'] !== 'application/json') throw new Problem(415,'需要 JSON')
+  if (req.headers['content-type'] !== 'application/json') throw new Problem(415, '需要 JSON')
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 36000) throw new Problem(413,'内容过长')
+    if (size > 36000) throw new Problem(413, '内容过长')
     chunks.push(chunk)
   }
   try {
     const data = JSON.parse(Buffer.concat(chunks))
     if (data && typeof data === 'object' && !Array.isArray(data)) return data
   } catch {}
-  throw new Problem(400,'格式错误')
+  throw new Problem(400, '格式错误')
 }
 
-export function createGateway(workspace, {token, origin, antigravity = false}) {
+export function createGateway(workspace, { token, origin, antigravity = false }) {
   const host = new URL(origin).host
-  return createServer(async (req,res) => {
+  return createServer(async (req, res) => {
     const reply = (status, value) => {
-      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify(value))
     }
-    res.setHeader('Cache-Control','no-store')
-    res.setHeader('Referrer-Policy','no-referrer')
-    res.setHeader('X-Content-Type-Options','nosniff')
-    res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'")
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"
+    )
     try {
       if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== origin))
-        throw new Problem(403,'来源未授权')
-      const {pathname,searchParams} = new URL(req.url,origin)
+        throw new Problem(403, '来源未授权')
+      const { pathname, searchParams } = new URL(req.url, origin)
       if (req.method === 'GET' && assets.has(pathname)) {
-        const [file,type] = assets.get(pathname)
-        const data = await readFile(new URL('../'+file,import.meta.url))
-        res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
+        const [file, type] = assets.get(pathname)
+        const data = await readFile(new URL('../' + file, import.meta.url))
+        res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
         return res.end(data)
       }
-      if (!token || req.headers.authorization !== 'Bearer '+token) throw new Problem(401,'请使用本机生成的连接码')
+      if (!token || req.headers.authorization !== 'Bearer ' + token)
+        throw new Problem(401, '请使用本机生成的连接码')
       if (req.method === 'GET' && pathname === '/api/threads')
-        return reply(200,{threads:await workspace.list(), antigravity:antigravity ? await projects() : null})
+        return reply(200, {
+          threads: await workspace.list(),
+          antigravity: antigravity
+            ? { names: await projects(), sessions: await summaries(workspace.roots) }
+            : null
+        })
       const match = pathname.match(/^\/api\/threads\/([a-f0-9-]{36})(?:\/(queue|start|withdraw))?$/)
       if (match) {
-        const [,id,action] = match
-        if (req.method === 'GET' && !action) return reply(200,await workspace.read(id,searchParams.get('cursor')))
+        const [, id, action] = match
+        if (req.method === 'GET' && !action)
+          return reply(200, await workspace.read(id, searchParams.get('cursor')))
         if (req.method === 'POST' && action) {
-          if (req.headers.origin !== origin) throw new Problem(403,'请求来源不匹配')
+          if (req.headers.origin !== origin) throw new Problem(403, '请求来源不匹配')
           const payload = await body(req)
-          if (action === 'withdraw') return reply(200,await workspace.withdraw(id,payload.id))
-          return reply(202,action === 'queue' ? await workspace.send(id,payload) : await workspace.startQueued(id,payload.id))
+          if (action === 'withdraw') return reply(200, await workspace.withdraw(id, payload.id))
+          return reply(
+            202,
+            action === 'queue'
+              ? await workspace.send(id, payload)
+              : await workspace.startQueued(id, payload.id)
+          )
         }
       }
-      throw new Problem(404,'没有该接口')
+      throw new Problem(404, '没有该接口')
     } catch (e) {
-      if (e instanceof Problem) reply(e.status,{error:e.message})
-      else reply(502,{error:req.method==='POST' ? '结果待核实，请检查队列和原会话，勿重复发送' : 'Codex 暂不可用，请检查本机连接'})
+      if (e instanceof Problem) reply(e.status, { error: e.message })
+      else
+        reply(502, {
+          error:
+            req.method === 'POST'
+              ? '结果待核实，请检查队列和原会话，勿重复发送'
+              : 'Codex 暂不可用，请检查本机连接'
+        })
     }
   })
 }

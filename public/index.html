@@ -1,52 +1,98 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101515">
-<title>进度共享 · ProgramSharing</title>
-<link rel="stylesheet" href="/app.css">
-<script defer src="/markdown.js"></script>
-<script defer src="/app.js"></script>
-</head>
-<body>
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
-<symbol id="logo" viewBox="0 0 38 38"><rect width="38" height="38" rx="12" fill="#b5f776"/><path d="M8 23v-8l7-4v16l8-5v-7l7-4v12l-7 4" fill="none" stroke="#152613" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></symbol>
-</svg>
-<main id="login">
- <form id="pair">
-  <svg width="48" height="48" aria-hidden="true"><use href="#logo"/></svg>
-  <h1>连接到工作台</h1>
-  <p>在 Mac 上启动 ProgramSharing，输入终端显示的本次连接码。</p>
-  <label for="code">连接码</label>
-  <input id="code" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
-  <button class="primary">连接 Mac</button>
-  <small role="alert" id="warning"></small>
- </form>
-</main>
-<main id="app" hidden>
- <aside>
-  <header><svg width="36" height="36" aria-hidden="true"><use href="#logo"/></svg><strong>进度共享</strong><button id="exit">断开</button></header>
-  <div class="sub"><span id="status" role="status">正在连接</span><span>MAC / LOCAL</span></div>
-  <input type="search" id="filter" aria-label="搜索项目或会话" placeholder="搜索项目或会话">
-  <nav aria-label="项目会话" id="list"></nav>
- </aside>
- <section id="detail">
-  <header>
-   <button id="back" aria-label="返回会话列表">‹</button>
-   <div class="heading"><h2 id="title">选择会话</h2><small id="info"></small></div>
-   <span id="state"></span>
-  </header>
-  <div id="scroll"><div id="flow"><button id="older" hidden>查看更早的消息</button><div id="chat"></div></div></div>
-  <footer>
-   <div id="queue"></div>
-   <div id="note" role="status"></div>
-   <form id="composer" hidden>
-    <textarea id="message" rows="2" maxlength="8000" aria-label="发送到原会话" placeholder="给 Codex 追加要求…"></textarea>
-    <button class="primary" aria-label="发送消息" id="send" disabled><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-   </form>
-   <small id="hint"></small>
-  </footer>
- </section>
-</main>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101515" />
+    <title>进度共享 · ProgramSharing</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/markdown.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+      <symbol id="logo" viewBox="0 0 38 38">
+        <rect width="38" height="38" rx="12" fill="#b5f776" />
+        <path
+          d="M8 23v-8l7-4v16l8-5v-7l7-4v12l-7 4"
+          fill="none"
+          stroke="#152613"
+          stroke-width="3"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        />
+      </symbol>
+    </svg>
+    <main id="login">
+      <form id="pair">
+        <svg width="48" height="48" aria-hidden="true"><use href="#logo" /></svg>
+        <h1>连接到工作台</h1>
+        <p>在 Mac 上启动 ProgramSharing，输入终端显示的本次连接码。</p>
+        <label for="code">连接码</label>
+        <input
+          id="code"
+          type="password"
+          required
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <button class="primary">连接 Mac</button>
+        <small role="alert" id="warning"></small>
+      </form>
+    </main>
+    <main id="app" hidden>
+      <aside>
+        <header>
+          <svg width="36" height="36" aria-hidden="true"><use href="#logo" /></svg
+          ><strong>进度共享</strong><button id="exit">断开</button>
+        </header>
+        <div class="sub"><span id="status" role="status">正在连接</span><span>MAC / LOCAL</span></div>
+        <input type="search" id="filter" aria-label="搜索项目或会话" placeholder="搜索项目或会话" />
+        <nav aria-label="项目会话" id="list"></nav>
+      </aside>
+      <section id="detail">
+        <header>
+          <button id="back" aria-label="返回会话列表">‹</button>
+          <div class="heading">
+            <h2 id="title">选择会话</h2>
+            <small id="info"></small>
+          </div>
+          <span id="state"></span>
+        </header>
+        <div id="scroll">
+          <div id="flow">
+            <button id="older" hidden>查看更早的消息</button>
+            <div id="chat"></div>
+          </div>
+        </div>
+        <footer>
+          <div id="queue"></div>
+          <div id="note" role="status"></div>
+          <form id="composer" hidden>
+            <textarea
+              id="message"
+              rows="2"
+              maxlength="8000"
+              aria-label="发送到原会话"
+              placeholder="给 Codex 追加要求…"
+            ></textarea>
+            <button class="primary" aria-label="发送消息" id="send" disabled>
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 20V4M5 11l7-7 7 7"
+                  stroke="currentColor"
+                  fill="none"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </form>
+          <small id="hint"></small>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

@@ -9,9 +9,14 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test test/*.test.js",
-    "doctor": "node src/doctor.js"
+    "doctor": "node src/doctor.js",
+    "format": "prettier --write src public test",
+    "check": "prettier --check src public test && node --check public/app.js && node --check src/server.js && npm test"
   },
   "dependencies": {
     "markdown-it": "^15.3.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }
