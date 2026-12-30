@@ -427,3 +427,52 @@ textarea {
     transition: none;
   }
 }
+#deviceInfo {
+  color: var(--dim);
+  font-size: 13px;
+  margin: -6px 20px 15px;
+  overflow-wrap: anywhere;
+}
+#rememberLabel {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--ink);
+  font-size: 15px;
+  gap: 10px;
+  cursor: pointer;
+}
+#pair #remember {
+  accent-color: var(--lime);
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+#deviceOptions {
+  margin-bottom: 20px;
+}
+#pair input[inputmode='numeric'] {
+  letter-spacing: 0.28em;
+  font-size: 19px;
+}
+#loginHelp {
+  overflow-wrap: anywhere;
+}
+#app aside > header,
+#openLibrary,
+#app aside > .sub,
+#filter {
+  flex-shrink: 0;
+}
+#app aside {
+  overflow: auto;
+}
+#list {
+  min-height: 84px;
+}
+@media (display-mode: standalone) {
+  #list {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}

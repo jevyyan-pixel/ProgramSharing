@@ -6,6 +6,9 @@ import { Problem } from './workspace.js'
 
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
+  ['/manifest.webmanifest', ['public/manifest.webmanifest', 'application/manifest+json']],
+  ['/icon-192.png', ['public/icon-192.png', 'image/png']],
+  ['/icon-512.png', ['public/icon-512.png', 'image/png']],
   ['/library.js', ['public/library.js', 'text/javascript']],
   ['/library.css', ['public/library.css', 'text/css']],
   ['/app.js', ['public/app.js', 'text/javascript']],
@@ -57,14 +60,14 @@ export function createGateway(
       if (req.method === 'GET' && assets.has(pathname)) {
         const [file, type] = assets.get(pathname)
         const data = await readFile(new URL('../' + file, import.meta.url))
-        res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
+        res.writeHead(200, { 'Content-Type': type === 'image/png' ? type : type + '; charset=utf-8' })
         return res.end(data)
       }
       if (req.method === 'GET' && pathname.startsWith('/pdf/') && (await servePdfLibrary(pathname, res)))
         return
       const device = devices?.authenticate(req)
       if (req.method === 'GET' && pathname === '/api/connection')
-        return reply(200, { remote: !!devices, device: device || null })
+        return reply(200, { remote: !!devices, device: device || null, port: devices?.port })
       if (devices && req.method === 'POST') {
         if (pathname === '/api/pair') {
           if (device) throw new Problem(409, '此浏览器已配对')

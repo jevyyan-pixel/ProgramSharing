@@ -16,7 +16,11 @@ const time = (value) =>
         minute: '2-digit'
       })
     : ''
-let token = sessionStorage.getItem('access')
+let token = null,
+  device = null,
+  remote = false,
+  initialized = false
+const authenticated = () => (remote ? !!device : !!token)
 const pendingSends = new Map()
 let threads = [],
   projects = null,
@@ -55,21 +59,24 @@ function online(value) {
 async function api(path, data) {
   const res = await fetch(path, {
     method: data ? 'POST' : 'GET',
-    headers: { authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: {
+      ...(token && !remote ? { authorization: 'Bearer ' + token } : {}),
+      'Content-Type': 'application/json'
+    },
+    redirect: 'error',
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(25000)
   })
   const json = await res.json()
-  if (res.status === 401) {
-    if (sessionStorage.getItem('access')) {
-      sessionStorage.removeItem('access')
-      location.reload()
-    }
-    token = null
+  if (res.status === 401 && path !== '/api/pair') {
+    const wasOpen = !$('app').hidden
+    token = device = null
     sessionStorage.removeItem('access')
+    $('library').close()
     $('app').hidden = true
     $('login').hidden = false
     $('warning').textContent = json.error
+    if (wasOpen) location.reload()
   }
   if (!res.ok) throw Object.assign(Error(json.error), { status: res.status })
   return json
@@ -196,7 +203,7 @@ function drawQueue(data) {
   for (const q of data.queue) {
     const row = el('div', 'pending')
     row.append(el('span', '', '待执行 · ' + q.text))
-    if (q.mine) {
+    if (q.mine && !device?.readOnly) {
       if (data.canResume) {
         const start = el('button', '', '只读恢复')
         start.onclick = () => {
@@ -232,6 +239,14 @@ async function refresh() {
   if (qs !== queueSnapshot) {
     drawQueue(data)
     queueSnapshot = qs
+  }
+  if (device?.readOnly) {
+    ready = false
+    $('composer').hidden = true
+    $('state').textContent = data.state || data.turns.at(-1)?.state || ''
+    $('hint').textContent = '此设备仅可查看。需要发送时，请在 Mac 上生成可收发的配对码。'
+    online(true)
+    return
   }
   if (isAG(selected)) {
     revision = data.revision
@@ -299,7 +314,7 @@ async function submit(action, data) {
   }
 }
 async function sync(force = false) {
-  if (!token || polling || (document.hidden && !force)) return
+  if (!initialized || !authenticated() || polling || (document.hidden && !force)) return
   polling = true
   try {
     if (force || !connected || Date.now() - lastList > 10000) {
@@ -316,22 +331,79 @@ async function sync(force = false) {
     }
     $('login').hidden = true
     $('app').hidden = false
-    sessionStorage.setItem('access', token)
+    if (!remote) sessionStorage.setItem('access', token)
     await refresh()
     online(true)
   } catch {
     online(false)
-    if (!$('login').hidden && token) $('warning').textContent = '无法连接，请检查服务是否运行'
+    if (!$('login').hidden && authenticated()) $('warning').textContent = '无法连接，请检查服务是否运行'
   } finally {
     polling = false
   }
 }
 let lastList = 0
+function showDevice(info) {
+  device = info
+  $('deviceInfo').hidden = !device
+  $('askEdit').hidden = !!device?.readOnly
+  if (device) {
+    $('accessMode').textContent = device.readOnly ? '私网 · 只读' : '私网 · 可收发'
+    $('deviceInfo').textContent = device.name + ' · ' + time(device.expires / 1000) + ' 到期'
+    $('exit').textContent = '解除配对'
+  }
+}
+async function connect() {
+  $('connect').disabled = true
+  try {
+    const state = await api('/api/connection').catch((error) => {
+      if (location.hostname === '127.0.0.1' && [401, 404].includes(error.status))
+        return { remote: false }
+      throw error
+    })
+    $('warning').textContent = ''
+    remote = state.remote
+    if (remote) {
+      sessionStorage.removeItem('access')
+      $('loginTitle').textContent = '配对这台设备'
+      $('loginHelp').textContent =
+        '请在 Mac 仓库目录运行 npm run devices -- pair' +
+        (state.port && state.port !== 4320 ? ' --port ' + state.port : '') +
+        '，输入 5 分钟内有效的一次性配对码。'
+      $('codeLabel').textContent = '10 位配对码'
+      $('code').inputMode = 'numeric'
+      $('code').maxLength = 12
+      $('code').autocomplete = 'one-time-code'
+      $('deviceOptions').hidden = false
+      $('connect').textContent = '配对并连接'
+      showDevice(state.device)
+    } else token = sessionStorage.getItem('access')
+    initialized = true
+    await sync(true)
+  } catch {
+    $('warning').textContent = '无法确认工作台地址，请检查私网和 Mac 服务后刷新。'
+  } finally {
+    $('connect').disabled = !initialized
+  }
+}
 $('pair').onsubmit = async (event) => {
   event.preventDefault()
-  token = $('code').value.trim()
+  if (!initialized || $('connect').disabled) return
+  $('connect').disabled = true
+  $('warning').textContent = ''
+  const code = $('code').value.trim()
   $('code').value = ''
-  await sync(true)
+  try {
+    if (remote) {
+      showDevice(
+        await api('/api/pair', { code, name: $('deviceName').value, remember: $('remember').checked })
+      )
+    } else token = code
+    await sync(true)
+  } catch (e) {
+    $('warning').textContent = e.status ? e.message : '连接中断，请刷新检查是否配对成功。'
+  } finally {
+    $('connect').disabled = false
+  }
 }
 $('composer').onsubmit = (event) => {
   event.preventDefault()
@@ -345,7 +417,16 @@ $('composer').onsubmit = (event) => {
 }
 $('message').oninput = controls
 $('filter').oninput = showList
-$('exit').onclick = () => {
+$('exit').onclick = async () => {
+  if (remote) {
+    if (!confirm('解除这台设备的配对？下次连接需要 Mac 生成新配对码。')) return
+    try {
+      await api('/api/logout', {})
+    } catch {
+      $('deviceInfo').textContent = '未确认解除成功。请在 Mac 检查设备列表。'
+      return
+    }
+  }
   sessionStorage.removeItem('access')
   location.reload()
 }
@@ -387,5 +468,9 @@ const library =
         }
       })
 document.addEventListener('visibilitychange', () => sync())
+window.addEventListener('online', () => sync())
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && remote) location.reload()
+})
 setInterval(() => sync(), 2300)
-sync(true)
+connect()

@@ -5,7 +5,7 @@ if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
   echo "请先安装 Node.js 24 并重试"
   exit 1
 fi
-if [[ ! -f node_modules/markdown-it/dist/browser/markdown-it.umd.min.js || ! -f node_modules/pdfjs-dist/legacy/build/pdf.min.mjs || ! -f node_modules/mammoth/package.json || ! -f node_modules/parse5/package.json || ! -f node_modules/yauzl/package.json ]]; then
+if [[ ! -f node_modules/markdown-it/dist/browser/markdown-it.umd.min.js || ! -f node_modules/pdfjs-dist/legacy/build/pdf.min.mjs || ! -f node_modules/mammoth/package.json || ! -f node_modules/parse5/package.json || ! -f node_modules/yauzl/package.json || ! -f node_modules/qrcode-terminal/package.json ]]; then
   npm ci --ignore-scripts --omit=dev
 fi
 port=4317

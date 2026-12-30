@@ -24,6 +24,7 @@ export class Devices {
   constructor({ origin, port, scope, dir = stateDir, now = Date.now }) {
     if (!/^https:\/\//.test(origin) || new URL(origin).origin !== origin)
       throw Error('需要独立的 HTTPS 源地址')
+    this.port = port
     this.origin = origin
     this.now = now
     this.scope = hash(JSON.stringify([origin, port, scope]))

@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101515" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>进度共享 · ProgramSharing</title>
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/library.css" />
@@ -28,9 +31,9 @@
     <main id="login">
       <form id="pair">
         <svg width="48" height="48" aria-hidden="true"><use href="#logo" /></svg>
-        <h1>连接到工作台</h1>
-        <p>在 Mac 上启动 ProgramSharing，输入终端显示的本次连接码。</p>
-        <label for="code">连接码</label>
+        <h1 id="loginTitle">连接到工作台</h1>
+        <p id="loginHelp">在 Mac 上启动 ProgramSharing，输入终端显示的本次连接码。</p>
+        <label id="codeLabel" for="code">连接码</label>
         <input
           id="code"
           type="password"
@@ -39,7 +42,15 @@
           autocapitalize="off"
           spellcheck="false"
         />
-        <button class="primary">连接 Mac</button>
+        <div id="deviceOptions" hidden>
+          <label for="deviceName">设备名称（可选）</label>
+          <input id="deviceName" maxlength="36" placeholder="例如 我的手机" autocomplete="off" />
+          <label id="rememberLabel"
+            ><input id="remember" type="checkbox" />在这台私人设备上保持登录 30 天</label
+          >
+          <small>不勾选时，本次浏览器会话最长 12 小时。</small>
+        </div>
+        <button class="primary" id="connect">连接 Mac</button>
         <small role="alert" id="warning"></small>
       </form>
     </main>
@@ -49,7 +60,10 @@
           <svg width="36" height="36" aria-hidden="true"><use href="#logo" /></svg
           ><strong>进度共享</strong><button id="exit">断开</button>
         </header>
-        <div class="sub"><span id="status" role="status">正在连接</span><span>MAC / LOCAL</span></div>
+        <div class="sub">
+          <span id="status" role="status">正在连接</span><span id="accessMode">MAC / LOCAL</span>
+        </div>
+        <div id="deviceInfo" hidden></div>
         <button id="openLibrary">
           <svg
             viewBox="0 0 24 24"
