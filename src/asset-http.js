@@ -79,7 +79,7 @@ async function stream(req, res, file, catalog, download) {
 export function artifactRoutes(workspace, native, origin) {
   const catalog = new Artifacts(workspace, native)
   const tickets = new Map()
-  return async (req, res, url, authorized, reply) => {
+  return async (req, res, url, authorized, reply, deviceId) => {
     const { pathname: path, searchParams } = url
     if (path === '/api/artifacts' && req.method === 'GET' && authorized) {
       const result = await catalog.list(searchParams.has('refresh'))
@@ -92,10 +92,13 @@ export function artifactRoutes(workspace, native, origin) {
     if (action === 'file' && ['GET', 'HEAD'].includes(req.method)) {
       const cookie = req.headers.cookie?.match(/(?:^|;\s*)ps_asset=([\w-]+)(?:;|$)/)?.[1]
       const receipt = tickets.get(cookie)
-      if (!authorized && (!receipt || receipt.id !== id || receipt.expires < Date.now()))
+      if (
+        (!authorized || deviceId) &&
+        (!receipt || receipt.deviceId !== deviceId || receipt.id !== id || receipt.expires < Date.now())
+      )
         throw new Problem(401, '请重新打开文件')
       const file = catalog.get(id)
-      if (!authorized && receipt.version !== file.version)
+      if ((!authorized || deviceId) && receipt.version !== file.version)
         throw new Problem(409, '产物已更新，请重新打开')
       await stream(req, res, file, catalog, searchParams.has('download'))
       return true
@@ -114,7 +117,7 @@ export function artifactRoutes(workspace, native, origin) {
       const path = '/api/artifacts/' + id + '/file'
       for (const [key, ticket] of tickets) if (ticket.expires < Date.now()) tickets.delete(key)
       if (tickets.size >= 512) tickets.delete(tickets.keys().next().value)
-      tickets.set(value, { id, version: file.version, expires: Date.now() + 1800000 })
+      tickets.set(value, { id, deviceId, version: file.version, expires: Date.now() + 1800000 })
       res.setHeader(
         'Set-Cookie',
         'ps_asset=' +

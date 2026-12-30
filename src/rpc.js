@@ -52,7 +52,7 @@ export class Codex extends EventEmitter {
       else job.resolve(msg.result)
     })
     const info = await this.call('initialize', {
-      clientInfo: { name: 'program_sharing', title: 'ProgramSharing', version: '0.3.0' },
+      clientInfo: { name: 'program_sharing', title: 'ProgramSharing', version: '0.4.0' },
       capabilities: { experimentalApi: true }
     })
     proc.stdin.write('{"method":"initialized"}\n')
