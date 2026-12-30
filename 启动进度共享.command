@@ -8,5 +8,15 @@ fi
 if [[ ! -f node_modules/markdown-it/dist/browser/markdown-it.umd.min.js ]]; then
   npm ci --ignore-scripts --omit=dev
 fi
-echo "浏览器打开 http://127.0.0.1:4317 ，输入下方连接码。按 Control+C 停止。"
-exec node src/server.js --antigravity
+port=4317
+if [[ -z "${HUB_ORIGIN:-}" ]]; then
+  while /usr/sbin/lsof -nP -iTCP:"$port" -sTCP:LISTEN -t >/dev/null 2>&1; do
+    (( port += 1 ))
+    if (( port > 4330 )); then
+      echo "本机端口已占用。请指定空闲端口。"
+      exit 1
+    fi
+  done
+fi
+echo "请在浏览器打开下方实际地址并输入本次连接码。按 Control+C 停止。"
+exec node src/server.js --antigravity --port "$port"
