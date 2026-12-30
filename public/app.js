@@ -138,6 +138,7 @@ function select(t, load = true) {
   if (selected) drafts.set(selected, $('message').value)
   generation++
   selected = t?.id
+  library.select(t)
   revision = undefined
   ready = false
   $('message').placeholder = '给 ' + label(selected) + ' 追加要求…'
@@ -178,11 +179,15 @@ function draw(turns, prepend = false) {
       article.append(meta, content)
       fragment.append(article)
     }
+    const related = el('div', 'relatedFiles')
+    related.dataset.turn = turn.id
+    fragment.append(related)
     if (turn.operations)
       fragment.append(el('p', 'meta', turn.operations + ' 次工具操作 · ' + turn.state))
   }
   if (!fragment.childNodes.length) fragment.append(el('p', 'empty', '暂无可显示的消息'))
   $('chat').replaceChildren(fragment)
+  library.attach()
   if (prepend) box.scrollTop += box.scrollHeight - height
   else if (bottom || !latest) box.scrollTop = box.scrollHeight
 }
@@ -304,6 +309,7 @@ async function sync(force = false) {
       threads = [...data.threads, ...agRows].sort((a, b) => b.updated - a.updated)
       projects = data.antigravity
       lastList = Date.now()
+      library.update()
       if (selected && !threads.some((t) => t.id === selected)) select()
       showList()
       if (force && threads.length && matchMedia('(min-width:761px)').matches) select(threads[0], false)
@@ -344,6 +350,42 @@ $('exit').onclick = () => {
   location.reload()
 }
 $('back').onclick = () => select()
+function legacyLibrary() {
+  $('openLibrary').textContent = '请重启本机服务以使用项目产物'
+  $('openLibrary').disabled = true
+  return { select() {}, attach() {}, update() {} }
+}
+const library =
+  typeof setupLibrary !== 'function'
+    ? legacyLibrary()
+    : setupLibrary({
+        api,
+        threads: () => threads,
+        async returnToChat(thread, file, turn, edit) {
+          select(thread, false)
+          if (edit) {
+            const old = $('message').value
+            $('message').value = (old ? old + '\n' : '') + '请修改「' + file.path + '」：'
+            drafts.set(thread.id, $('message').value)
+          }
+          try {
+            await refresh()
+            if (thread.id !== selected) return
+            if (edit) {
+              if (!$('composer').hidden) $('message').focus()
+              else $('note').textContent = '已保留修改草稿，原会话可发送后即可编辑。'
+            } else if (turn) {
+              const card = Array.from($('chat').querySelectorAll('.relatedFiles')).find(
+                (n) => n.dataset.turn === turn
+              )
+              if (card) card.scrollIntoView({ block: 'center' })
+              else $('note').textContent = '关联消息位于更早的记录，可向上加载查看。'
+            }
+          } catch {
+            online(false)
+          }
+        }
+      })
 document.addEventListener('visibilitychange', () => sync())
 setInterval(() => sync(), 2300)
 sync(true)
