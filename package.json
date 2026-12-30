@@ -18,7 +18,8 @@
     "remote": "node src/server.js --antigravity --tailscale",
     "devices": "node src/devices.js",
     "service": "node src/service.js",
-    "remote:check": "node src/remote-check.js"
+    "remote:check": "node src/remote-check.js",
+    "test:https": "node --test test/remote.test.js"
   },
   "dependencies": {
     "mammoth": "^1.13.1",
