@@ -1,0 +1,10 @@
+.local/
+.DS_Store
+node_modules/
+.env*
+*.log
+coverage/
+dist/
+*.sqlite*
+*.pem
+.playwright/
